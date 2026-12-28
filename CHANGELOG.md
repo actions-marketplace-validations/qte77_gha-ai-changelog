@@ -16,6 +16,51 @@ Types of changes:
 
 ## [Unreleased]
 
+### Changed
+
+- Dependabot opens version updates once a month, one PR per ecosystem, major versions included
+- `codeql.yaml` runs on pull requests and on pushes to `main`, no longer on pushes to other branches
+- CodeQL `init`, `autobuild` and `analyze` move together from codeql-action v4.39.3 to v4.39.5
+  (`915412ff`). CodeQL refuses mixed versions across steps, so the three single-step Dependabot
+  bumps each failed Analyze. Dependabot now groups `github/codeql-action*` into one PR
+- `make setup` runs all of its steps (`setup_python`, `setup_tool TOOL=act`, `setup_tool TOOL=gh`)
+  and then exits non-zero if any of them failed, following the polyforge host's `make setup`
+  convention. This repo is not in the host's `config/repos.conf`, so run `make setup` by hand after
+  cloning. `setup_python` installs `requirements.txt` only when that file exists
+- Re-pinned the qte77/.github reusable workflows (`bump-version.yml`, `publish-release.yml`, `tag-release.yml`) from v0.1.2 to the v0.1.3 tag commit: the bump stops when the base branch moved after its checkout (qte77/.github#82); Release notes drop a trailing `---` separator (qte77/.github#84)
+- Claude Code `.claude/settings.json` sets `BASH_MAX_OUTPUT_LENGTH` to `15000` and
+  `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` to `50` ([env vars](https://code.claude.com/docs/en/env-vars))
+- **Breaking:** GitHub Models was retired on 2026-07-30, so the action now calls a configurable LLM provider: an OpenAI-compatible API via `API_BASE` + `AI_TOKEN`, or Anthropic via `ANTHROPIC_API_KEY` (default model `claude-sonnet-5-5`). It fails fast with a clear error if neither is set.
+- `MODEL` and `AI_TOKEN` are now optional and have no GitHub Models defaults
+- `test-action.yaml` takes free-text `api_base`/`model` inputs and reads the `AI_API_KEY`/`ANTHROPIC_API_KEY` secrets; `models: read` permission dropped
+- Release flow moved to the `qte77/.github` reusables, pinned to the v0.1.2 tag commit (`@aeef158f…  # v0.1.2`) (#42):
+  `bump-my-version.yaml` calls `bump-version` (signed bump commit, bump PR), the new `tag-release.yaml` tags `vX.Y.Z`,
+  publishes the Release and moves the floating major tag once the bump PR is merged to `main`, and the new
+  `publish-release.yaml` re-publishes a given tag on dispatch. Tag and Release are no longer created on the unmerged bump
+  branch, and a failed run no longer deletes tags.
+
+### Fixed
+
+- `make` recipes stop at the first failing command (`.SHELLFLAGS := -ec`). Before, `make push_image` passed
+  when the login or the push of the version tag failed, and `make build_image` passed when `docker build`
+  failed
+- `setup_python` and `setup_tool` (and so `make setup`) now fail when a step fails, for example when
+  `python3` has no venv module or a download fails. They used to exit 0, because each recipe runs as
+  one shell (`.ONESHELL`) whose status was that of its last line
+- The floating `v<major>` tag moves only when the release tag is the highest `vMAJOR.Y.Z` tag, in both
+  `tag-release` and `publish-release`. Re-publishing an older tag used to move it backward (since #54)
+
+### Removed
+
+- `.devcontainer/`: the polyforge-orchestrator host devcontainer replaces per-repo devcontainers. A
+  Codespace opened on this repo alone uses GitHub's default image and runs no setup; run `make setup`
+  by hand there. Its `ACT_CONFIG=.actrc` variable is dropped: act's docs say it reads `.actrc` from
+  the directory it is run in, which for `make act` is the repo root
+
+### Security
+
+- Pinned every remaining `uses:` ref in `.github/workflows/*` and `action.yaml` to its commit SHA (`actions/checkout@v7`, `docker/login-action@v4`, `callowayproject/bump-my-version@1.8.1`, `github/codeql-action/{init,autobuild,analyze}@v4`), required by the org's new SHA-pinning Actions policy; this also fixes the resulting `CodeQL` workflow `startup_failure`. No version changes.
+
 ---
 
 ## [1.1.0] - 2026-03-23
